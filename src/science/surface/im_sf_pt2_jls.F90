@@ -47,7 +47,10 @@ USE planet_constants_mod, ONLY: cp
 USE water_constants_mod, ONLY: lc, lf
 USE jules_surface_mod, ONLY: ls, l_epot_corr
 USE jules_sea_seaice_mod, ONLY: l_use_dtstar_sea, beta_evap
-USE jules_science_fixes_mod, ONLY: l_dtcanfix, l_fix_neg_snow
+USE jules_science_fixes_mod, ONLY: l_dtcanfix, i_fix_neg_snow,                 &
+      ip_fix_neg_snow_none_corr,                                               &
+      ip_fix_neg_snow_none, ip_fix_neg_snow_v1, ip_fix_neg_snow_v2,            &
+      ip_fix_neg_snow_v3
 
 USE parkind1, ONLY: jprb, jpim
 USE yomhook, ONLY: lhook, dr_hook
@@ -470,12 +473,16 @@ IF ( .NOT. l_correct ) THEN
       j=(land_index(l) - 1) / t_i_length + 1
       i = land_index(l) - (j-1) * t_i_length
       lat_ht = lc
-      IF (l_fix_neg_snow) THEN
-        IF (resft(l,n) > 0.0) lat_ht = lc + lf * fracs(l,n) / resft(l,n)
-      ELSE
+      SELECT CASE (i_fix_neg_snow)
+        ! Note that the logic is not the same as that in sf_flux
+        ! because this adjustment was missing in the first version
+        ! of the fix.
+      CASE (ip_fix_neg_snow_none, ip_fix_neg_snow_none_corr,                   &
+            ip_fix_neg_snow_v1)
         IF (snow_surft(l,n) >  0.0) lat_ht = ls
-      END IF
-
+      CASE (ip_fix_neg_snow_v2, ip_fix_neg_snow_v3)
+        IF (resft(l,n) > 0.0) lat_ht = lc + lf * fracs(l,n) / resft(l,n)
+      END SELECT
       rhokpm(l,n) = rhokh_1(l,n) / ( ashtf_prime_surft(l,n) +                  &
                rhokh_1(l,n) * (lat_ht * alpha1(l,n) * resft(l,n) + cp) )
 
